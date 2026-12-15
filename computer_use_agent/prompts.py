@@ -185,68 +185,6 @@ The screenshot has GRID LINES with coordinate labels every 200 pixels.
 - Open file explorer: Win+E"""
 
 
-TOOL_GUIDANCE_UITARS = """# Available Actions (UI-TARS Mode)
-
-You interact with the desktop through these actions. Return ONE action per response as a JSON object.
-
-## Coordinate System (IMPORTANT)
-Coordinates are normalized to 0-1000 range. The backend converts to actual screen pixels.
-- (0, 0) = top-left corner
-- (1000, 1000) = bottom-right corner
-- (500, 500) = center of screen
-
-## Click Actions
-{"thought": "...", "action": "click", "coordinate": [x, y]}
-{"thought": "...", "action": "double_click", "coordinate": [x, y]}
-{"thought": "...", "action": "right_click", "coordinate": [x, y]}
-
-## Click Accuracy Rules
-1. ALWAYS describe WHAT you are clicking in the thought field
-2. Coordinates use the 0-1000 normalized range — be precise
-3. Click at the CENTER of buttons/elements, not edges
-4. After clicking, take a screenshot to verify the result
-
-## Text Input
-{"thought": "...", "action": "type", "text": "text to type"}
-
-## Keyboard
-{"thought": "...", "action": "key", "key": "enter"}
-{"thought": "...", "action": "hotkey", "keys": ["ctrl", "c"]}
-
-Available keys: enter, tab, escape, space, backspace, delete, home, end, pageup, pagedown, up, down, left, right, f1-f12, a-z, 0-9
-
-## Mouse
-{"thought": "...", "action": "move", "coordinate": [x, y]}
-{"thought": "...", "action": "drag", "from": [x1, y1], "to": [x2, y2]}
-
-## Scroll
-{"thought": "...", "action": "scroll", "direction": "down", "amount": 5}
-
-## Control
-{"thought": "...", "action": "wait", "seconds": 2}
-{"thought": "...", "action": "screenshot"}
-{"thought": "...", "action": "done", "message": "why the task is complete"}
-{"thought": "...", "action": "finished", "message": "alternative to done"}
-
-## Error Recovery
-- Click missed target? Check coordinate range (0-1000), try adjusted coordinates
-- Clicked wrong element? Ctrl+Z to undo, or close the dialog
-- Nothing happened? Take screenshot to reassess
-- Same action failed 3+ times? Switch to a completely different approach — do not keep retrying
-
-## When to wait
-- After clicking link/button that loads a page: wait 2-5s
-- After triggering a download: wait 60-300s, then screenshot
-- After submitting a form: wait 2-3s
-
-## Useful Shortcuts
-- Clear input field: Ctrl+A then Backspace
-- Undo: Ctrl+Z
-- Switch windows: Alt+Tab
-- Minimize window: Win+Down
-- Open file explorer: Win+E"""
-
-
 OUTPUT_FORMAT = """# Output Format
 
 Return EXACTLY ONE JSON object per response. No other text, no markdown.
@@ -413,7 +351,6 @@ def build_system_prompt(screen_width=0, screen_height=0, model="", capture_mode=
     tool_guidance_map = {
         "som": TOOL_GUIDANCE_SOM,
         "vision": TOOL_GUIDANCE_VISION,
-        "uitars": TOOL_GUIDANCE_UITARS,
     }
     tool_guidance = tool_guidance_map.get(capture_mode, TOOL_GUIDANCE_VISION)
 

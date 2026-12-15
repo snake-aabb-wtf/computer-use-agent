@@ -73,7 +73,7 @@ examples:
     # Agent 配置覆盖
     agent_group = parser.add_argument_group("Agent options")
     agent_group.add_argument(
-        "--capture-mode", choices=["som", "vision", "uitars"], default=None,
+        "--capture-mode", choices=["som", "vision"], default=None,
         help="截图捕获模式（覆盖 CAPTURE_MODE）",
     )
     agent_group.add_argument(

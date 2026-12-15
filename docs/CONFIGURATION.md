@@ -12,7 +12,7 @@ LLM_BASE_URL=https://api.openai.com/v1
 LLM_MODEL=gpt-4o
 
 # Optional
-CAPTURE_MODE=vision   # som | vision | uitars
+CAPTURE_MODE=vision   # som | vision
 MAX_STEPS=200
 ```
 
@@ -40,7 +40,7 @@ MAX_STEPS=200
 
 | Variable | Default | Description |
 |---|---|---|
-| `CAPTURE_MODE` | `vision` | `som` / `vision` / `uitars` |
+| `CAPTURE_MODE` | `vision` | `som` / `vision` |
 | `SCREENSHOT_DIR` | `screenshots` | Where step screenshots are saved |
 | `SCREENSHOT_FORMAT` | `png` | Image format (`png` / `jpeg`) |
 | `SCREENSHOT_KEEP` | `50` | Auto-cleanup; keep last N screenshots (0 = unlimited) |

@@ -105,24 +105,22 @@ cua --mcp
 
 ---
 
-## 🎯 三种截图模式
+## 🎯 两种截图模式
 
 | 模式 | 机制 | 点击方式 | 适用场景 |
 |------|------|----------|----------|
-| **`som`** *(默认)* | Windows UIA 元素树 + 红色编号覆盖 | `element: 7` | 最高精度，仅 Windows |
-| **`vision`** | 纯截图 + 青色坐标网格 | `coordinate: [x, y]` | 跨平台，任意模型 |
-| **`uitars`** | 纯截图 + 0-1000 归一化坐标 | `coordinate: [x, y]` (× screen_size/1000) | UI-TARS / Qwen-VL 风格模型 |
+| **`som`** *(推荐)* | Windows UIA 元素树 + 红色编号覆盖 | `element: 7` | 最高精度，仅 Windows |
+| **`vision`** *(默认)* | 纯截图 + 青色坐标网格 | `coordinate: [x, y]` | 跨平台，任意模型 |
 
 ```env
 # .env 文件中
 CAPTURE_MODE=som      # 元素索引模式（Windows）
 CAPTURE_MODE=vision   # 纯视觉模式（任意系统，任意模型）
-CAPTURE_MODE=uitars   # 0-1000 坐标（UI-TARS 风格）
 ```
 
 ## 🖱️ 操作类型
 
-LLM 输出 JSON 动作；CUA 把 60+ 种名称变体归一化为 12 个标准类型：
+LLM 输出 JSON 动作，支持 12 个内置动作类型（以及自定义插件动作）：
 
 | 动作 | JSON | 示例 |
 |---|---|---|
@@ -341,7 +339,7 @@ LLM_BASE_URL=https://api.openai.com/v1
 LLM_MODEL=gpt-4o
 
 # 可选
-CAPTURE_MODE=vision        # som | vision | uitars
+CAPTURE_MODE=vision        # som | vision
 MAX_STEPS=200
 API_TOKEN=$(python -c "import secrets; print(secrets.token_urlsafe(32))")
 LANGUAGE=en-US
@@ -480,8 +478,7 @@ MIT —— 见 [LICENSE](LICENSE)。
 
 - [Hermes Agent](https://github.com/nousresearch/hermes-agent) — 工程模式
   （重试、退避、历史压缩、护栏）
-- [UI-TARS-desktop](https://github.com/user-ailab/UI-TARS-desktop) — 截图模式、
-  动作归一化、视觉反馈
+- [UI-TARS-desktop](https://github.com/user-ailab/UI-TARS-desktop) — 视觉反馈与自然拖拽灵感
 
 使用 [pyautogui](https://github.com/asweigart/pyautogui)、
 [mss](https://github.com/BoboTiG/ebook-reader-dict)、

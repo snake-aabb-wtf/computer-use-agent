@@ -81,34 +81,30 @@ def test_api_read_json_rejects_non_objects_and_invalid_lengths():
     assert handler._read_json() is None
 
 
-def test_ui_tars_converts_integer_coords_using_capture_geometry(monkeypatch):
-    from computer_use_agent import config
-    from computer_use_agent.executor import normalize_action
+def test_uitars_mode_is_removed():
+    import pytest
 
-    monkeypatch.setattr(config, "CAPTURE_MODE", "uitars")
-    monkeypatch.setattr(
-        "computer_use_agent.executor._ui_tars_geometry",
-        lambda: (1000, 500, 100, 200),
-    )
+    from computer_use_agent import __main__ as cli_entry
+    from computer_use_agent import agent, config, executor, prompts
 
-    action = normalize_action({"action": "click", "coordinate": [500, 1000]})
-    assert action["action"] == "left_click"
-    assert action["coordinate"] == [600, 700]
+    assert not hasattr(prompts, "TOOL_GUIDANCE_UITARS")
+    assert not hasattr(executor, "normalize_action")
+    assert not hasattr(executor, "_ACTION_MAP")
+    assert not hasattr(agent, "_slide_image_window")
 
-    drag = normalize_action(
-        {"action": "drag", "from": [0, 0], "to": [1000, 1000]}
-    )
-    assert drag["from"] == [100, 200]
-    assert drag["to"] == [1100, 700]
+    vision_prompt = prompts.build_system_prompt(capture_mode="vision")
+    fallback_prompt = prompts.build_system_prompt(capture_mode="uitars")
+    assert fallback_prompt == vision_prompt
 
+    parser = cli_entry._build_parser()
+    with pytest.raises(SystemExit):
+        parser.parse_args(["--capture-mode", "uitars"])
 
-def test_vision_coords_are_not_normalized(monkeypatch):
-    from computer_use_agent import config
-    from computer_use_agent.executor import normalize_action
+    if hasattr(config, "Settings"):
+        from pydantic import ValidationError
 
-    monkeypatch.setattr(config, "CAPTURE_MODE", "vision")
-    action = normalize_action({"action": "left_click", "coordinate": [500.0, 500.0]})
-    assert action["coordinate"] == [500.0, 500.0]
+        with pytest.raises(ValidationError):
+            config.Settings(CAPTURE_MODE="uitars", _env_file=None)
 
 
 def test_screenshot_mime_matches_configured_format(monkeypatch):
