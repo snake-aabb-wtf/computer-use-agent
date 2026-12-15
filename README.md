@@ -105,24 +105,22 @@ cua --mcp
 
 ---
 
-## 🎯 Three capture modes
+## 🎯 Two capture modes
 
 | Mode | Mechanism | Click target | Best for |
 |------|-----------|--------------|----------|
-| **`som`** *(default)* | Windows UIA element tree + numbered red overlay | `element: 7` | Highest accuracy, Windows-only |
-| **`vision`** | Pure screenshot + cyan coordinate grid | `coordinate: [x, y]` | Cross-platform, all models |
-| **`uitars`** | Pure screenshot + 0–1000 normalized coords | `coordinate: [x, y]` (× screen_size/1000) | UI-TARS / Qwen-VL models |
+| **`som`** *(recommended)* | Windows UIA element tree + numbered red overlay | `element: 7` | Highest accuracy, Windows-only |
+| **`vision`** *(default)* | Pure screenshot + cyan coordinate grid | `coordinate: [x, y]` | Cross-platform, all models |
 
 ```env
 # In .env
 CAPTURE_MODE=som      # Element indexing (Windows)
 CAPTURE_MODE=vision   # Pure visual (any OS, any model)
-CAPTURE_MODE=uitars   # 0-1000 coords (UI-TARS style)
 ```
 
 ## 🖱️ Action types
 
-The LLM emits JSON actions; CUA normalizes 60+ name variants into 12 standard types:
+The LLM emits JSON actions across 12 built-in types (plus custom plugin actions):
 
 | Action | JSON | Example |
 |---|---|---|
@@ -346,7 +344,7 @@ LLM_BASE_URL=https://api.openai.com/v1
 LLM_MODEL=gpt-4o
 
 # Optional
-CAPTURE_MODE=vision        # som | vision | uitars
+CAPTURE_MODE=vision        # som | vision
 MAX_STEPS=200
 API_TOKEN=$(python -c "import secrets; print(secrets.token_urlsafe(32))")
 LANGUAGE=en-US
@@ -486,8 +484,8 @@ Architecture inspired by:
 
 - [Hermes Agent](https://github.com/nousresearch/hermes-agent) — engineering patterns
   (retry, backoff, history compression, guardrails)
-- [UI-TARS-desktop](https://github.com/user-ailab/UI-TARS-desktop) — capture modes,
-  action normalization, visual feedback
+- [UI-TARS-desktop](https://github.com/user-ailab/UI-TARS-desktop) — visual feedback
+  and natural drag inspiration
 
 Built with [pyautogui](https://github.com/asweigart/pyautogui),
 [mss](https://github.com/BoboTiG/ebook-reader-dict), [Rich](https://github.com/Textualize/rich),

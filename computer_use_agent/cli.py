@@ -363,7 +363,6 @@ def _print_banner():
     capture_labels = {
         "som": (GREEN, "SOM (UIA element indexing)"),
         "vision": (CYAN, "VISION (pure screenshot)"),
-        "uitars": (ORANGE, "UITARS (0-1000 coord normalization)"),
     }
     color, label = capture_labels.get(config.CAPTURE_MODE, (CYAN, config.CAPTURE_MODE))
     info.add_row("Capture Mode", f"[{color}]{label}[/]")

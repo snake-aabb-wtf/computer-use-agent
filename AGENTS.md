@@ -23,9 +23,9 @@ Deep-dive docs (do not duplicate here): [docs/ARCHITECTURE.md](docs/ARCHITECTURE
 
 ## Critical Invariants & Pitfalls
 
-1. **Three capture modes (`CAPTURE_MODE`)**:
-   - `som` (Windows UIA numbered overlays, `{"element": N}`), `vision` (grid + pixel `[x, y]`), `uitars` (0–1000 normalized coords + action-name mapping via `executor.normalize_action()`, plus `_slide_image_window(max_images=5)` in `agent.py`).
-   - `prompts.py` defines `TOOL_GUIDANCE_SOM`, `TOOL_GUIDANCE_VISION`, and `TOOL_GUIDANCE_UITARS` separately. Update all three when adding or changing built-in actions.
+1. **Two capture modes (`CAPTURE_MODE`)**:
+   - `som` (Windows UIA numbered overlays, `{"element": N}`) and `vision` (grid + pixel `[x, y]`).
+   - `prompts.py` defines `TOOL_GUIDANCE_SOM` and `TOOL_GUIDANCE_VISION` separately. Update both when adding or changing built-in actions.
 2. **Prompt caching (`prompts.py`)**:
    - `get_system_prompt()` caches by `(screen_width, screen_height, model, capture_mode)` in `_PROMPT_CACHE` (under `_PROMPT_CACHE_LOCK`). Clear `_PROMPT_CACHE` in tests or dynamic reloads; `Agent.__init__` appends `build_plugin_guidance()` and `[Screen Info]` per instance rather than mutating the cache.
 3. **SOM target safety (`uia_tree.py`, `executor.py`)**:
@@ -45,6 +45,6 @@ Deep-dive docs (do not duplicate here): [docs/ARCHITECTURE.md](docs/ARCHITECTURE
 ## Testing, Quality & Git
 
 - **Dependencies**: Core deps are in `pyproject.toml` (`pydantic-settings` and `mss` are core, not optional); dev tools are in `.[dev]`.
-- **Tests (`tests/`, 14 files)**: Prefer `python -m pytest tests/ -m "not integration"` (see [CONTRIBUTING.md](CONTRIBUTING.md)). Note that legacy standalone scripts (e.g., `tests/test_all.py`) block on `input("Press Enter to exit...")` at the bottom when invoked directly with `python`; write new tests like `tests/test_regressions.py` without `input()` and with UTF-8 stdio handling on Windows.
+- **Tests (`tests/`, 13 files)**: Prefer `python -m pytest tests/ -m "not integration"` (see [CONTRIBUTING.md](CONTRIBUTING.md)). Note that legacy standalone scripts (e.g., `tests/test_all.py`) block on `input("Press Enter to exit...")` at the bottom when invoked directly with `python`; write new tests like `tests/test_regressions.py` without `input()` and with UTF-8 stdio handling on Windows.
 - **Checks**: `ruff check computer_use_agent/ tests/`, `mypy computer_use_agent/ --ignore-missing-imports`, `bandit -r computer_use_agent/ -ll`.
 - **Git**: Follow Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, etc.), one logical change per commit, push to `main`.

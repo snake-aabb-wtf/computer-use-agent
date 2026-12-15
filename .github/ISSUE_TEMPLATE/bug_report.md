@@ -12,7 +12,7 @@ assignees: ""
 - **Python version**: (run `python --version`)
 - **CUA version**: (run `cua --version`)
 - **LLM model**: (e.g. gpt-4o, claude-3-5-sonnet, qwen-vl-max)
-- **Capture mode**: (som / vision / uitars)
+- **Capture mode**: (som / vision)
 
 ## Description
 

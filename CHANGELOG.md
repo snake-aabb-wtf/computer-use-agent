@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- Removed the `uitars` capture mode (`CAPTURE_MODE=uitars`), including `TOOL_GUIDANCE_UITARS`, `executor.normalize_action()` / `_ACTION_MAP`, and `_slide_image_window()`. Supported capture modes are now `som` and `vision`.
+
 ## [0.2.1] - 2026-07-20
 
 ### Fixed

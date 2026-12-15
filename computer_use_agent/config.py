@@ -47,7 +47,7 @@ try:
         stale_timeout: float = Field(default=300.0, ge=0.0, alias="STALE_TIMEOUT")
 
         # Capture
-        capture_mode: Literal["som", "vision", "uitars"] = Field(
+        capture_mode: Literal["som", "vision"] = Field(
             default="vision", alias="CAPTURE_MODE"
         )
         screenshot_dir: str = Field(default="screenshots", alias="SCREENSHOT_DIR")
@@ -156,7 +156,7 @@ except ImportError:
     STALE_TIMEOUT = _float("STALE_TIMEOUT", 300.0)
 
     CAPTURE_MODE = _str("CAPTURE_MODE", "vision")
-    if CAPTURE_MODE not in ("som", "vision", "uitars"):
+    if CAPTURE_MODE not in ("som", "vision"):
         CAPTURE_MODE = "vision"
     SCREENSHOT_DIR = _str("SCREENSHOT_DIR", "screenshots")
     SCREENSHOT_FORMAT = _str("SCREENSHOT_FORMAT", "png")

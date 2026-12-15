@@ -50,7 +50,6 @@ flowchart LR
 - **5-pass JSON repair cascade** — `json.loads(strict=False)` → trailing comma → bracket
   closure → excess closing → control-char escape.
 - **3-layer token budget** — per-message cap (5K) → per-entry preview → total (200K).
-- **Image sliding window** (UI-TARS) — keep last 5 images in uitars mode.
 - **Guardrails** — 3 strategies: same-tool-failure accumulation, no-progress (identical
   screenshots), exact-fail loop signature.
 
@@ -62,7 +61,6 @@ flowchart LR
 |---|---|---|
 | `som` (default) | UIA element tree + numbered red overlay, click by `element: N` | High-accuracy clicking |
 | `vision` | Screenshot + cyan coordinate grid, click by `coordinate: [x, y]` | Maximum model compatibility |
-| `uitars` | Pure screenshot, normalized 0–1000 coords, UI-TARS action names | UI-TARS / Qwen-style models |
 
 ### Action dispatch
 
