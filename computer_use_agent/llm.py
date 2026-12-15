@@ -109,6 +109,7 @@ def chat(
     logger=None,
     max_retries: int = 3,
     stream: bool = False,
+    elements_text: str = "",
 ) -> dict:
     """发送截图和历史给 LLM，返回解析后的动作 JSON。
 
@@ -121,6 +122,10 @@ def chat(
     from .screen import get_screenshot_mime_type
 
     screenshot_mime = get_screenshot_mime_type()
+
+    prompt_text = "这是当前屏幕截图。分析屏幕内容，决定下一步操作。直接返回 JSON，不要加任何额外文本。"
+    if elements_text:
+        prompt_text += f"\n\n[SOM Elements]\n{elements_text}"
 
     # 构建消息
     messages = [{"role": "system", "content": system_prompt}]
@@ -137,7 +142,7 @@ def chat(
             },
             {
                 "type": "text",
-                "text": "这是当前屏幕截图。分析屏幕内容，决定下一步操作。直接返回 JSON，不要加任何额外文本。",
+                "text": prompt_text,
             },
         ],
     })

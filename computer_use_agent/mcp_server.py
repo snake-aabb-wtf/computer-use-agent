@@ -45,6 +45,28 @@ _active_agent: Optional[Agent] = None
 _active_agent_lock = threading.Lock()
 
 
+def _prune_old_results():
+    """清理过期的 MCP 任务结果，避免长驻服务内存无限增长。"""
+    if not (config.TASK_RESULT_TTL > 0 and config.TASK_RESULT_MAX > 0):
+        return
+    now = time.time()
+    with _task_lock:
+        expired = [
+            tid for tid, info in _task_results.items()
+            if info.get("finished_at")
+            and now - info["finished_at"] > config.TASK_RESULT_TTL
+        ]
+        for tid in expired:
+            _task_results.pop(tid, None)
+        if len(_task_results) > config.TASK_RESULT_MAX:
+            oldest = sorted(
+                (t for t in _task_results.items() if t[1].get("finished_at")),
+                key=lambda kv: kv[1]["finished_at"],
+            )
+            for tid, _ in oldest[: len(_task_results) - config.TASK_RESULT_MAX]:
+                _task_results.pop(tid, None)
+
+
 def _submit_task(task: str) -> str:
     task_id = uuid.uuid4().hex[:12]
     with _task_lock:
@@ -61,68 +83,78 @@ def _submit_task(task: str) -> str:
 
 
 def _worker():
-    """后台 worker 线程：从队列取任务执行。"""
+    """后台 worker 线程：从队列取任务执行（每任务隔离 Agent 实例）。"""
     global _current_task_id, _active_agent
-
-    agent = Agent(save_screenshots=False)
-    with _active_agent_lock:
-        _active_agent = agent
 
     while True:
         task_id, task_text = _task_queue.get()
         if task_id is None:
+            _task_queue.task_done()
             break
-        # 跳过已取消的任务
-        with _task_lock:
-            if _task_results.get(task_id, {}).get("status") == "cancelled":
-                continue
-            _current_task_id = task_id
-            _task_results[task_id] = {
-                "status": "running",
-                "result": None,
-                "error": None,
-                "task": task_text,
-                "started_at": time.time(),
-                "finished_at": None,
-            }
         try:
+            with _task_lock:
+                info = _task_results.get(task_id)
+                if info is None or info.get("status") == "cancelled":
+                    continue
+                _current_task_id = task_id
+                info.update(status="running", started_at=time.time())
+
+            # Keep task histories isolated so prior MCP task context does not leak.
+            agent = Agent(save_screenshots=False)
+            with _active_agent_lock:
+                _active_agent = agent
+
+            with _task_lock:
+                info = _task_results.get(task_id)
+                if info is None or info.get("status") == "cancelled":
+                    continue
+
             result = agent.run(task_text)
             with _task_lock:
-                _task_results[task_id] = {
-                    "status": "done",
-                    "result": result,
-                    "error": None,
-                    "task": task_text,
-                    "started_at": _task_results[task_id]["started_at"],
-                    "finished_at": time.time(),
-                }
+                info = _task_results.get(task_id)
+                if info is not None and info.get("status") != "cancelled":
+                    info.update(
+                        status="done",
+                        result=result,
+                        error=None,
+                        finished_at=time.time(),
+                    )
         except Exception as e:
             with _task_lock:
-                _task_results[task_id] = {
-                    "status": "error",
-                    "result": None,
-                    "error": str(e),
-                    "task": task_text,
-                    "started_at": _task_results[task_id]["started_at"],
-                    "finished_at": time.time(),
-                }
+                info = _task_results.get(task_id)
+                if info is not None and info.get("status") != "cancelled":
+                    info.update(
+                        status="error",
+                        result=None,
+                        error=str(e),
+                        finished_at=time.time(),
+                    )
         finally:
+            with _active_agent_lock:
+                _active_agent = None
             with _task_lock:
-                _current_task_id = None
+                if _current_task_id == task_id:
+                    _current_task_id = None
+            _prune_old_results()
+            _task_queue.task_done()
 
 
 def _stop_current():
     """中断当前任务。"""
     with _active_agent_lock:
         agent = _active_agent
+    with _task_lock:
+        task_id = _current_task_id
+        if task_id:
+            existing = _task_results.get(task_id)
+            if existing is not None and existing.get("status") not in {
+                "done", "error", "cancelled"
+            }:
+                existing["status"] = "cancelled"
+                existing["error"] = "Stopped by user"
+                existing["finished_at"] = time.time()
     if agent is not None:
         agent.interrupt(reason="MCP stop_task")
-    with _task_lock:
-        if _current_task_id:
-            existing = _task_results.get(_current_task_id, {})
-            existing["status"] = "cancelled"
-            existing["error"] = "Stopped by user"
-            existing["finished_at"] = time.time()
 
 
 # ── MCP 工具实现 ──

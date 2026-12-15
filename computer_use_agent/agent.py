@@ -279,8 +279,8 @@ class Agent:
             if not save_dir.exists():
                 return
             files = sorted(
-                [p for p in save_dir.glob(f"step_*.{config.SCREENSHOT_FORMAT}")],
-                key=lambda p: p.name,
+                [p for p in save_dir.glob("step_*.*") if p.is_file()],
+                key=lambda p: (p.stat().st_mtime, p.name),
             )
             if len(files) <= keep:
                 return
@@ -434,6 +434,7 @@ class Agent:
 
             # 1. 截图
             self._touch_activity("screenshot")
+            elements_text = ""
             if config.CAPTURE_MODE == "som":
                 # SOM 模式：UIA 元素树 + 编号覆盖层
                 # 修复 B4: capture_som 现在返回 (img_b64, elements, elements_text, som_image)
@@ -463,6 +464,9 @@ class Agent:
                 else:
                     img_b64 = capture()
 
+            if self.save_screenshots:
+                self._cleanup_old_screenshots()
+
             # 2. 预检上下文压缩（已移除自动压缩，改为 /compact 手动触发）
 
             # 3. 消息准备流水线
@@ -471,6 +475,12 @@ class Agent:
             # 4. 发送给 LLM
             self._touch_activity("llm_call")
             self.logger.info(f"🧠 → {config.LLM_MODEL}...")
+            chat_kwargs = {
+                "logger": self.logger,
+                "stream": getattr(self, "_stream", False),
+            }
+            if elements_text:
+                chat_kwargs["elements_text"] = elements_text
             # 修复 C3: 用 spinner 包装 LLM 调用，让用户看到 "🤔 Thinking..."
             try:
                 from rich.console import Console
@@ -481,15 +491,13 @@ class Agent:
                 with Live(spinner, console=_console, transient=True, refresh_per_second=10):
                     action = chat(
                         img_b64, prepared, self.system_prompt,
-                        logger=self.logger,
-                        stream=getattr(self, "_stream", False),
+                        **chat_kwargs,
                     )
             except ImportError:
                 # rich 不可用时退化
                 action = chat(
                     img_b64, prepared, self.system_prompt,
-                    logger=self.logger,
-                    stream=getattr(self, "_stream", False),
+                    **chat_kwargs,
                 )
 
             log_action_json(self.logger, step, action)
@@ -601,16 +609,7 @@ class Agent:
                 # 成功，更新护栏状态
                 self.guardrails.on_success(action)
 
-            # 9. 动作后截图验证 + 失败检测
-            follow_up_screenshot = ""
-            if act not in ("screenshot", "wait", "done") and not action_failed:
-                try:
-                    follow_up_b64 = capture()
-                    follow_up_screenshot = " 操作后的屏幕已更新。"
-                except Exception:
-                    pass
-
-            # 10. 更新历史
+            # 9. 更新历史（下一轮循环开头会立即截图，无需在此额外抓屏）
             self.history.append({
                 "role": "assistant",
                 "content": action.get("_raw", str(action)),
@@ -624,7 +623,7 @@ class Agent:
             else:
                 self.history.append({
                     "role": "user",
-                    "content": f"Action executed: {result}{follow_up_screenshot}",
+                    "content": f"Action executed: {result}",
                 })
 
             # 11. 中断友好的延迟 (200ms 检查)
