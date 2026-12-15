@@ -328,3 +328,244 @@ def test_plugin_action_dispatches_arguments(monkeypatch):
     })
 
     assert result == "saved:hello"
+
+
+def test_agent_som_passes_elements_text_to_chat(monkeypatch):
+    from computer_use_agent import agent as agent_module
+    from computer_use_agent import config
+
+    monkeypatch.setattr(config, "CAPTURE_MODE", "som")
+    monkeypatch.setattr(config, "MAX_STEPS", 1)
+    monkeypatch.setattr(agent_module, "get_screen_size", lambda: (100, 100))
+    monkeypatch.setattr(
+        agent_module,
+        "capture_som",
+        lambda: ("img-b64", [], '[1] Button "Save" (10,20)', None),
+    )
+    monkeypatch.setattr(agent_module, "set_som_elements", lambda elements: None)
+    monkeypatch.setattr(agent_module, "build_system_prompt", lambda *args: "prompt")
+
+    seen_kwargs = {}
+
+    def fake_chat(*args, **kwargs):
+        seen_kwargs.update(kwargs)
+        return {
+            "action": "done",
+            "message": "clicked",
+            "thought": "done",
+            "_raw": '{"action":"done","message":"clicked"}',
+            "_elapsed": 0.01,
+        }
+
+    monkeypatch.setattr(agent_module, "chat", fake_chat)
+
+    task_agent = agent_module.Agent(save_screenshots=False)
+    result = task_agent.run("click Save")
+
+    assert result == "clicked"
+    assert seen_kwargs["elements_text"] == '[1] Button "Save" (10,20)'
+
+
+def test_llm_chat_includes_som_elements_in_user_message(monkeypatch):
+    from types import SimpleNamespace
+
+    from computer_use_agent import llm
+
+    captured_messages = []
+
+    class FakeCompletions:
+        def create(self, **kwargs):
+            captured_messages.extend(kwargs["messages"])
+            return SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        message=SimpleNamespace(
+                            content='{"action":"done","message":"ok"}',
+                            reasoning_content=None,
+                        ),
+                        finish_reason="stop",
+                    )
+                ],
+                usage=SimpleNamespace(prompt_tokens=10, completion_tokens=5),
+            )
+
+    fake_client = SimpleNamespace(
+        chat=SimpleNamespace(completions=FakeCompletions())
+    )
+    monkeypatch.setattr(llm, "get_client", lambda: fake_client)
+    monkeypatch.setattr(
+        "computer_use_agent.screen.get_screenshot_mime_type",
+        lambda: "image/png",
+    )
+
+    action = llm.chat(
+        "abc123",
+        [],
+        "sys",
+        elements_text='[1] Button "OK" (5,5)',
+    )
+
+    assert action["action"] == "done"
+    text_part = captured_messages[-1]["content"][1]["text"]
+    assert "[SOM Elements]" in text_part
+    assert '[1] Button "OK" (5,5)' in text_part
+
+
+def test_agent_does_not_recapture_after_action(monkeypatch):
+    from computer_use_agent import agent as agent_module
+    from computer_use_agent import config
+
+    capture_calls = 0
+
+    def fake_capture():
+        nonlocal capture_calls
+        capture_calls += 1
+        return f"img-{capture_calls}"
+
+    responses = iter([
+        {
+            "action": "left_click",
+            "coordinate": [10, 20],
+            "thought": "click",
+            "_raw": '{"action":"left_click","coordinate":[10,20]}',
+            "_elapsed": 0.01,
+        },
+        {
+            "action": "done",
+            "message": "finished",
+            "thought": "done",
+            "_raw": '{"action":"done","message":"finished"}',
+            "_elapsed": 0.01,
+        },
+    ])
+
+    monkeypatch.setattr(config, "CAPTURE_MODE", "vision")
+    monkeypatch.setattr(config, "MAX_STEPS", 3)
+    monkeypatch.setattr(config, "ACTION_DELAY", 0.0)
+    monkeypatch.setattr(agent_module, "get_screen_size", lambda: (100, 100))
+    monkeypatch.setattr(agent_module, "capture", fake_capture)
+    monkeypatch.setattr(agent_module, "build_system_prompt", lambda *args: "prompt")
+    monkeypatch.setattr(agent_module, "execute", lambda action: "clicked")
+    monkeypatch.setattr(agent_module, "chat", lambda *args, **kwargs: next(responses))
+
+    task_agent = agent_module.Agent(save_screenshots=False)
+    result = task_agent.run("click then finish")
+
+    assert result == "finished"
+    assert capture_calls == 2
+
+
+def test_agent_cleans_up_old_screenshots_beyond_keep_limit(monkeypatch, tmp_path):
+    import os
+
+    from computer_use_agent import agent as agent_module
+    from computer_use_agent import config
+
+    for idx, name in enumerate(["step_0098.png", "step_0099.png", "step_0100.png"], start=1):
+        p = tmp_path / name
+        p.write_bytes(b"png")
+        os.utime(p, (idx * 10, idx * 10))
+
+    monkeypatch.setattr(config, "CAPTURE_MODE", "vision")
+    monkeypatch.setattr(config, "SCREENSHOT_DIR", str(tmp_path))
+    monkeypatch.setattr(config, "SCREENSHOT_FORMAT", "png")
+    monkeypatch.setattr(config, "SCREENSHOT_KEEP", 2)
+    monkeypatch.setattr(config, "MAX_STEPS", 1)
+    monkeypatch.setattr(agent_module, "get_screen_size", lambda: (100, 100))
+    monkeypatch.setattr(agent_module, "build_system_prompt", lambda *args: "prompt")
+
+    def fake_capture_and_save(step=0):
+        path = tmp_path / f"step_{step:04d}.png"
+        path.write_bytes(b"new-png")
+        os.utime(path, (1000, 1000))
+        return "img", path
+
+    monkeypatch.setattr(agent_module, "capture_and_save", fake_capture_and_save)
+    monkeypatch.setattr(
+        agent_module,
+        "chat",
+        lambda *args, **kwargs: {
+            "action": "done",
+            "message": "ok",
+            "thought": "done",
+            "_raw": '{"action":"done","message":"ok"}',
+            "_elapsed": 0.01,
+        },
+    )
+
+    task_agent = agent_module.Agent(save_screenshots=True)
+    result = task_agent.run("capture")
+
+    assert result == "ok"
+    remaining = sorted(p.name for p in tmp_path.glob("step_*.*"))
+    assert remaining == ["step_0001.png", "step_0100.png"]
+
+
+def test_mcp_worker_isolates_agents_per_task_and_stops_cleanly(monkeypatch):
+    from computer_use_agent import mcp_server
+
+    task_queue = queue.Queue()
+    results = {
+        "cancelled": {"status": "cancelled", "finished_at": None},
+        "first": {"status": "queued", "result": None, "error": None},
+        "second": {"status": "queued", "result": None, "error": None},
+    }
+    task_queue.put(("cancelled", "skip me"))
+    task_queue.put(("first", "first task"))
+    task_queue.put(("second", "second task"))
+    task_queue.put((None, None))
+
+    class FakeAgent:
+        instances = []
+
+        def __init__(self, save_screenshots=False):
+            self.tasks = []
+            self.save_screenshots = save_screenshots
+            FakeAgent.instances.append(self)
+
+        def run(self, task):
+            self.tasks.append(task)
+            return f"done: {task}"
+
+    monkeypatch.setattr(mcp_server, "_task_queue", task_queue)
+    monkeypatch.setattr(mcp_server, "_task_results", results)
+    monkeypatch.setattr(mcp_server, "_current_task_id", None)
+    monkeypatch.setattr(mcp_server, "_active_agent", None)
+    monkeypatch.setattr(mcp_server, "Agent", FakeAgent)
+
+    mcp_server._worker()
+
+    assert [a.tasks for a in FakeAgent.instances] == [["first task"], ["second task"]]
+    assert all(a.save_screenshots is False for a in FakeAgent.instances)
+    assert results["cancelled"]["status"] == "cancelled"
+    assert results["first"]["status"] == "done"
+    assert results["second"]["status"] == "done"
+    assert task_queue.unfinished_tasks == 0
+
+
+def test_mcp_stop_marks_current_task_cancelled(monkeypatch):
+    from computer_use_agent import mcp_server
+
+    class FakeAgent:
+        def __init__(self):
+            self.interrupted = False
+
+        def interrupt(self, reason=""):
+            self.interrupted = True
+
+    agent = FakeAgent()
+    task_id = "mcp-current"
+    monkeypatch.setattr(mcp_server, "_active_agent", agent)
+    monkeypatch.setattr(mcp_server, "_current_task_id", task_id)
+    monkeypatch.setattr(
+        mcp_server,
+        "_task_results",
+        {task_id: {"status": "running", "finished_at": None}},
+    )
+
+    mcp_server._stop_current()
+    assert agent.interrupted is True
+    assert mcp_server._task_results[task_id]["status"] == "cancelled"
+    assert mcp_server._task_results[task_id]["error"] == "Stopped by user"
+
+
